@@ -180,8 +180,10 @@ async function marcarPendiente(compra) {
 }
 
 /* El abono se descuenta desde la compra mas antigua, igual que en el computador. */
-async function recibirPago(cliente, monto, fecha) {
-  const pend = D.compras.filter((c) => c.cliente_id === cliente.id && c.falta > 0);
+async function recibirPago(cliente, monto, fecha, soloEstas) {
+  // soloEstas: pagar nada mas que esas compras (asi se paga un mes suelto).
+  const pend = soloEstas
+    || D.compras.filter((c) => c.cliente_id === cliente.id && c.falta > 0);
   const deuda = pend.reduce((s, c) => s + c.falta, 0);
   if (deuda <= 0) throw new Error("No hay nada pendiente que pagar.");
   if (monto > deuda) throw new Error("Está pagando " + pesos(monto) + ", pero debe " +
@@ -374,18 +376,31 @@ function pintarHoja(cl) {
     ? "Compras (" + cuenta.pendientes + " por pagar)" : "Compras";
   const ver = filtro === "todas" ? suyas
     : suyas.filter((c) => (filtro === "pagadas") === (c.estado === "pagada"));
-  $("compras").innerHTML = ver.length ? ver.map((c) => {
-    const estado = c.estado === "pagada" ? "Pagada el " + fechaCorta(c.pagada_el)
-      : (c.estado === "parcial" ? "Abonó " + pesos(c.abonado) : "Pendiente");
-    return '<div class="compra ' + c.estado + '">' +
-      '<button class="check" data-check="' + c.id + '" title="Marcar">' +
-        (c.estado === "pagada" ? "☑" : "☐") + "</button>" +
-      '<span class="que"><b>' + escapar(c.detalle || "—") + "</b><small>" +
-        fechaCorta(c.fecha) + " · " + estado + "</small></span>" +
-      '<span class="plata"><b>' + pesos(c.monto) + "</b>" +
-        (c.falta > 0 && c.abonado > 0 ? "<small>falta " + pesos(c.falta) + "</small>" : "") +
-      "</span>" +
-      '<button class="mas" data-compra="' + c.id + '" title="Corregir o borrar">⋯</button></div>';
+  // Una hoja por mes, igual que en el computador y que en la libreta de papel.
+  $("compras").innerHTML = ver.length ? C.meses(ver).map((m) => {
+    const resumen = m.estado === "pagada" ? "el mes está pagado"
+      : (m.estado === "parcial" ? "abonó " + pesos(m.abonado) + " de " + pesos(m.total)
+         : m.compras.length + (m.compras.length === 1 ? " compra" : " compras") + " sin pagar");
+    const compras = m.compras.map((c) => {
+      const estado = c.estado === "pagada" ? "Pagada el " + fechaCorta(c.pagada_el)
+        : (c.estado === "parcial" ? "Abonó " + pesos(c.abonado) : "Pendiente");
+      return '<div class="compra ' + c.estado + '">' +
+        '<button class="check" data-check="' + c.id + '" title="Marcar">' +
+          (c.estado === "pagada" ? "☑" : "☐") + "</button>" +
+        '<span class="que"><b>' + escapar(c.detalle || "—") + "</b><small>" +
+          fechaCorta(c.fecha) + " · " + estado + "</small></span>" +
+        '<span class="plata"><b>' + pesos(c.monto) + "</b>" +
+          (c.falta > 0 && c.abonado > 0 ? "<small>falta " + pesos(c.falta) + "</small>" : "") +
+        "</span>" +
+        '<button class="mas" data-compra="' + c.id + '" title="Corregir o borrar">⋯</button></div>';
+    }).join("");
+    return '<details class="mes ' + m.estado + '" open><summary>' +
+      '<button class="check" data-mes="' + m.clave + '" title="Pagar el mes entero">' +
+        (m.estado === "pagada" ? "☑" : "☐") + "</button>" +
+      '<span class="que"><b>' + escapar(m.nombre) + "</b><small>" + resumen + "</small></span>" +
+      '<span class="plata"><b>' + pesos(m.total) + "</b>" +
+        (m.falta > 0 ? "<small>falta " + pesos(m.falta) + "</small>" : "") +
+      "</span></summary>" + compras + "</details>";
   }).join("") : '<p class="vacio">' + { pendientes: "No hay nada por pagar.",
       pagadas: "Todavía no hay compras pagadas.",
       todas: "Todavía no se le ha anotado nada." }[filtro] + "</p>";
@@ -550,6 +565,29 @@ async function pagoTodo(cl) {
       await recibirPago(cl, cl.deuda, hoyISO());
       mostrarAviso(cl.nombre + " quedó al día.");
     }, "Sí, pagó todo", "verde");
+}
+
+async function pagarMes(clave) {
+  const cl = D.clientes.find((c) => c.id === abierto);
+  if (!cl) return;
+  const pend = D.compras.filter((c) => c.cliente_id === cl.id && c.falta > 0
+                                       && String(c.fecha).slice(0, 7) === clave);
+  if (!pend.length) return;
+  const nombre = C.MESES[parseInt(clave.slice(5, 7), 10) - 1] + " " + clave.slice(0, 4);
+  const falta = pend.reduce((s, c) => s + c.falta, 0);
+  if (!(await puede("pagar todo " + nombre))) return;
+  ventanita("Pagar el mes", "¿Dejar pagado todo " + escapar(nombre) + "?",
+    "<p>Son <b>" + pend.length + (pend.length === 1 ? " compra" : " compras") +
+    "</b> por <b>" + pesos(falta) + "</b>.</p>" +
+    "<p>Queda anotado como un solo pago, así que si fue un error se deshace " +
+    "entero desde «Pagos y abonos».</p>",
+    async () => {
+      // De la mas antigua a la mas nueva, igual que en el computador.
+      const orden = pend.slice().sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
+      await recibirPago(cl, falta, hoyISO(), orden);
+      mostrarAviso(nombre.charAt(0).toUpperCase() + nombre.slice(1) +
+                   " quedó pagado · " + pesos(falta));
+    }, "Sí, pagar el mes", "verde");
 }
 
 async function tocarCompra(c) {
@@ -878,6 +916,14 @@ function conectarBotones() {
   $("a-detalle").addEventListener("keydown", (e) => { if (e.key === "Enter") $("a-monto").focus(); });
   marcarMilesEn($("a-monto"));
   $("compras").addEventListener("click", (e) => {
+    const mes = e.target.closest("[data-mes]");
+    if (mes) {
+      // El boton vive dentro del <summary>: sin esto, el clic ademas plegaria
+      // el mes justo cuando se esta pagando.
+      e.preventDefault();
+      e.stopPropagation();
+      return pagarMes(mes.dataset.mes);
+    }
     const chk = e.target.closest("[data-check]");
     if (chk) return cambiarCheck(D.compras.find((c) => c.id === chk.dataset.check));
     const mas = e.target.closest("[data-compra]");

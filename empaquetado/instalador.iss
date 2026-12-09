@@ -2,7 +2,7 @@
 ; Instala la aplicacion, crea accesos directos y deja un desinstalador.
 
 #define Nombre    "Libro de Fiados"
-#define Version   "2.4.0"
+#define Version   "2.5.0"
 #define Empresa   "Macoem"
 #define Ejecutable "LibroDeFiados.exe"
 

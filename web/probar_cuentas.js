@@ -175,6 +175,33 @@ console.log("\n--- a quien hay que cobrarle (la misma regla que el computador) -
   check("sin clave puesta no se pide nada", await C.claveCorrecta("x", "", "", 0), true);
   check("la sal es distinta cada vez", C.salNueva() === sal, false);
 
+  console.log("\n--- la cuenta por meses ---");
+  // Los MISMOS datos y los MISMOS resultados que en probar_nucleo.py. Si el
+  // computador y el celular no coincidieran aqui, el duenio veria una cuenta
+  // distinta en cada pantalla.
+  const compras = [
+    { id: "a", fecha: "2026-01-10", monto: 20000, abonado: 0,     falta: 20000, estado: "pendiente" },
+    { id: "b", fecha: "2026-01-22", monto: 5000,  abonado: 0,     falta: 5000,  estado: "pendiente" },
+    { id: "c", fecha: "2026-02-05", monto: 30000, abonado: 10000, falta: 20000, estado: "parcial" },
+    { id: "d", fecha: "2026-03-03", monto: 8000,  abonado: 8000,  falta: 0,     estado: "pagada" },
+    { id: "e", fecha: "2025-01-15", monto: 7000,  abonado: 0,     falta: 7000,  estado: "pendiente" }
+  ];
+  const ms = C.meses(compras);
+  check("un mes por cada mes con algo anotado", ms.map((m) => m.clave),
+        ["2026-03", "2026-02", "2026-01", "2025-01"]);
+  check("el mas nuevo primero", ms[0].nombre, "marzo 2026");
+  check("enero 2026 junta sus dos compras", ms[2].compras.length, 2);
+  check("total de enero", ms[2].total, 25000);
+  check("falta de enero", ms[2].falta, 25000);
+  check("enero esta pendiente", ms[2].estado, "pendiente");
+  check("febrero quedo a medias", ms[1].estado, "parcial");
+  check("febrero abonado", ms[1].abonado, 10000);
+  check("marzo esta pagado", ms[0].estado, "pagada");
+  check("marzo no debe nada", ms[0].falta, 0);
+  check("enero 2025 va aparte", ms[3].nombre, "enero 2025");
+  check("y no se mezcla con enero 2026", ms[3].total, 7000);
+  check("sin compras no hay meses", C.meses([]), []);
+
   console.log();
   if (fallas.length) {
     console.log("FALLARON " + fallas.length + " PRUEBAS:");

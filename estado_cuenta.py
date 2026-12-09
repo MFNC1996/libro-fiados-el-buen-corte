@@ -37,8 +37,19 @@ def armar(datos, cid, hoy=None):
     total_fiado = sum(m["cargo"] for m in movs)
     total_pagado = sum(m["abono"] for m in movs)
 
+    # Lo pendiente va separado por mes, igual que en la pantalla: el cliente
+    # tiene que poder ver de que mes viene cada parte de lo que debe.
     filas_pend = []
+    mes_actual = None
     for c in pend:
+        mes = c["fecha"][:7]
+        if mes != mes_actual:
+            mes_actual = mes
+            del_mes = sum(x["falta"] for x in pend if x["fecha"][:7] == mes)
+            filas_pend.append(
+                "<tr class='mes'><td colspan='4'>%s</td><td class='n'>%s</td></tr>"
+                % (_e(("%s de %s" % (N.MESES[int(mes[5:7]) - 1], mes[:4])).capitalize()),
+                   N.pesos(del_mes)))
         filas_pend.append(
             "<tr><td>%s</td><td>%s</td><td class='n'>%s</td><td class='n'>%s</td>"
             "<td class='n fuerte'>%s</td></tr>"
@@ -145,6 +156,7 @@ PLANTILLA = """<!doctype html>
   tfoot td { font-weight:800; border-bottom:none; border-top:2px solid var(--tinta);
              font-size:15px; }
   .vacio { color:var(--suave); text-align:center; padding:18px; }
+  tr.mes td { background:var(--papel); font-weight:700; border-top:2px solid var(--linea); }
   footer { margin-top:30px; padding-top:12px; border-top:1px solid var(--linea);
            color:var(--suave); font-size:11px; display:flex; justify-content:space-between; }
   .acciones { max-width:820px; margin:18px auto 0; text-align:right; }

@@ -795,6 +795,67 @@ class Datos(object):
             lista = [x for x in lista if x["estado"] == PAGADA]
         return lista
 
+    def meses_de(self, cid, filtro="todas"):
+        """
+        Lo mismo que compras_de, pero juntado por mes, del mas nuevo al mas
+        viejo. Es como la libreta de papel: una hoja por mes.
+
+        Nacio porque en el local anotaban "Pedrito enero" y "Pedrito febrero"
+        como si fueran dos clientes distintos, para saber de que mes venia la
+        deuda. Siendo un solo Pedrito con sus meses separados, no hace falta.
+
+        Cada mes es:
+            clave    "2026-01"       para ordenar y para pagar_mes
+            nombre   "enero 2026"
+            compras  las de ese mes, igual que las entrega compras_de
+            total    cuanto se llevo en el mes
+            falta    cuanto queda debiendo de ese mes
+            abonado  cuanto lleva pagado
+            estado   pagada / parcial / pendiente, mirando el mes entero
+        """
+        meses = []
+        donde = {}
+        for c in self.compras_de(cid, filtro):
+            clave = c["fecha"][:7]                      # "2026-01-23" -> "2026-01"
+            mes = donde.get(clave)
+            if mes is None:
+                anio, numero = int(clave[:4]), int(clave[5:7])
+                mes = {"clave": clave,
+                       "nombre": "%s %d" % (MESES[numero - 1], anio),
+                       "compras": [], "total": 0, "abonado": 0, "falta": 0}
+                donde[clave] = mes
+                meses.append(mes)
+            mes["compras"].append(c)
+            mes["total"] += c["monto"]
+            mes["abonado"] += c["abonado"]
+            mes["falta"] += c["falta"]
+
+        for mes in meses:
+            if mes["falta"] <= 0:
+                mes["estado"] = PAGADA
+            elif mes["abonado"] > 0:
+                mes["estado"] = PARCIAL
+            else:
+                mes["estado"] = PENDIENTE
+        return meses
+
+    def pagar_mes(self, cid, clave, fecha=None, nota=""):
+        """
+        Paga de una vez todo lo que queda debiendo de un mes.
+
+        Queda anotado como UN pago (no uno por compra), repartido entre las
+        compras de ese mes de la mas antigua a la mas nueva. Asi, si estuvo
+        mal, "Deshacer" lo devuelve entero.
+        """
+        pendientes = [c for c in self.compras_de(cid, "pendientes")
+                      if c["fecha"][:7] == clave]
+        if not pendientes:
+            raise ValueError("En ese mes no queda nada por pagar.")
+        pendientes.sort(key=lambda x: (x["fecha"], x["creado"]))
+        total = sum(c["falta"] for c in pendientes)
+        return self.recibir_pago(cid, total, fecha=fecha, nota=nota,
+                                 compras=[c["id"] for c in pendientes])
+
     def anotar(self, cid, detalle, monto, fecha=None):
         """Anota una compra fiada. Devuelve su id."""
         monto = _monto_valido(monto)

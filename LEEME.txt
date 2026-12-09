@@ -34,7 +34,28 @@ CÓMO SE USA
      marcando solos mientras escribes: 1 - 10 - 100 - 1.000 - 10.000.
      Así no hay que ir contando ceros.
 
-3. PAGOS Y ABONOS
+3. LA CUENTA VA SEPARADA POR MES  (novedad de la versión 2.5)
+   Las compras se agrupan solas por mes, como la libreta de papel: una hoja
+   para enero, otra para febrero. Cada mes muestra cuánto se llevó y cuánto
+   queda debiendo de ese mes.
+
+       ☐ Pagar mes   Enero 2026     2 compras sin pagar   $25.000
+            ☐  10/01  Asado                               $20.000
+            ☐  22/01  Pollo                                $5.000
+
+   Así ya NO hace falta anotar "Pedrito enero" y "Pedrito febrero" como si
+   fueran dos clientes distintos: es un solo Pedrito con sus meses separados.
+
+   PARA PAGAR UN MES ENTERO: clic en el ☐ de la fila del mes y queda pagado
+   todo ese mes, sin tocar los demás. Se puede pagar enero y dejar febrero
+   debiendo. Queda anotado como UN solo pago, así que si fue un error se
+   deshace completo desde "Pagos y abonos".
+
+   Doble clic en la fila del mes lo cierra o lo abre, para no ver tanto de
+   una vez cuando el cliente tiene muchos meses.
+
+
+4. PAGOS Y ABONOS
    Hay tres formas, según cómo pague el cliente:
 
    - CHECK DE PAGADO: en cada compra, clic en  "☐ Pagar"  y esa compra
@@ -55,12 +76,12 @@ CÓMO SE USA
    qué compras se descontó. Si uno se anotó mal, "Deshacer" deja todo
    como estaba antes.
 
-4. CORREGIR
+5. CORREGIR
    Doble clic en una compra (o el botón "Corregir") para cambiar la fecha,
    el detalle o el monto. "Borrar" la elimina; si ya tenía pagos, primero
    hay que dejarla pendiente.
 
-5. COBRAR
+6. COBRAR
    - "Imprimir cuenta": abre el estado de cuenta del cliente listo para
      imprimir, con el logo del local. Para mandarla como PDF, al imprimir
      elige "Microsoft Print to PDF".
@@ -68,18 +89,18 @@ CÓMO SE USA
      debe. Si el cliente tiene teléfono, abre WhatsApp con el mensaje
      escrito; si no, queda copiado para pegarlo con Ctrl+V.
 
-6. EL RESUMEN
+7. EL RESUMEN
    La pantalla de inicio (tecla Esc, "Ver resumen" o clic en el logo) muestra cuánto hay
    por cobrar en total, cuánto se fió y cuánto se cobró este mes, y la lista
    de los que deben de mayor a menor. En rojo, los que deben hace más de
    30 días.
 
-7. QUITAR UN CLIENTE
+8. QUITAR UN CLIENTE
    "Quitar" en su hoja. Solo se puede si no debe nada. Si tiene
    historia queda archivado (se ve marcando "Mostrar archivados").
 
 
-8. EL CELULAR (novedad de la versión 2)
+9. EL CELULAR (novedad de la versión 2)
    El mismo libro se puede ver y anotar desde el celular, y lo que se hace
    en un lado aparece en el otro.
 
@@ -110,14 +131,14 @@ CÓMO SE USA
    Si se corta internet, el programa sigue funcionando exactamente igual:
    lo anotado se guarda y se sube solo cuando vuelve la señal.
 
-9. QUIÉN PUEDE ENTRAR
+10. QUIÉN PUEDE ENTRAR
    Menú Archivo -> "Quién puede entrar (usuarios)". El dueño puede crear
    cuentas para otras personas (por ejemplo quien atiende el mostrador):
    les pone un correo y una clave, y con eso entran desde su celular.
    También les puede quitar el acceso. Solo el dueño puede hacer esto.
 
 
-10. CLAVE DE ADMINISTRADOR (novedad de la versión 2.1)
+11. CLAVE DE ADMINISTRADOR (novedad de la versión 2.1)
    Para que no cualquiera pueda cobrar o borrar, el dueño puede poner una
    clave: menú Archivo -> "Clave de administrador".
 
@@ -142,7 +163,7 @@ CÓMO SE USA
    sacar la clave. Si se olvida, el dueño la cambia por otra.
 
 
-11. A QUIÉN HAY QUE COBRARLE (novedad de la versión 2.2)
+12. A QUIÉN HAY QUE COBRARLE (novedad de la versión 2.2)
    Menú Cobranza -> "A quién hay que cobrarle hoy" (o Ctrl+K). También está
    el botón rojo en la pantalla de inicio, que dice a cuántos hay que
    cobrarles.
@@ -164,7 +185,7 @@ CÓMO SE USA
    feriados, y en horario hábil. El programa avisa si el día o la hora no
    corresponden, pero no manda nada solo: siempre aprieta usted.
 
-12. ACTUALIZAR EL PROGRAMA (novedad de la versión 2.2)
+13. ACTUALIZAR EL PROGRAMA (novedad de la versión 2.2)
    Cuando hay una versión nueva, aparece abajo a la derecha:
    "Hay una versión nueva · actualizar". Se le da un clic, se ve qué trae y
    se aprieta "Actualizar ahora": el programa baja la versión nueva, la

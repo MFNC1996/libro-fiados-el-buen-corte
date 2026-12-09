@@ -471,6 +471,77 @@ check("ninguna operacion descuadra las cuentas", primer_error, None)
 print("       " + ", ".join("%s %d" % (k, n) for k, n in hechas.items()))
 check("hubo de todo", all(n > 20 for n in hechas.values()), True)
 
+print("\n--- la cuenta por meses (el caso 'Pedrito enero', 'Pedrito febrero') ---")
+dm = N.Datos(os.path.join(tempfile.mkdtemp(), "meses.sqlite3"))
+pedrito = dm.agregar_cliente("Pedrito")
+
+# Lo que antes eran tres clientes inventados, ahora es uno con tres meses.
+dm.anotar(pedrito, "asado",    20000, "2026-01-10")
+dm.anotar(pedrito, "pollo",     5000, "2026-01-22")
+dm.anotar(pedrito, "costillar", 30000, "2026-02-05")
+dm.anotar(pedrito, "longaniza",  8000, "2026-03-03")
+
+meses = dm.meses_de(pedrito)
+check("hay tres meses", [m["clave"] for m in meses], ["2026-03", "2026-02", "2026-01"])
+check("el mas nuevo primero", meses[0]["nombre"], "marzo 2026")
+check("enero junta sus dos compras", len(meses[-1]["compras"]), 2)
+check("total de enero", meses[-1]["total"], 25000)
+check("falta todo en enero", meses[-1]["falta"], 25000)
+check("enero esta pendiente", meses[-1]["estado"], N.PENDIENTE)
+check("la deuda total es la suma", dm.deuda(pedrito),
+      sum(m["falta"] for m in meses))
+
+# Pagar SOLO enero, dejando febrero y marzo debiendo.
+r = dm.pagar_mes(pedrito, "2026-01")
+check("el pago de enero fue por su total", r["monto"], 25000)
+check("saldo las dos compras de enero", r["saldadas"], 2)
+check("ninguna quedo a medias", r["abonada"], None)
+
+meses = dm.meses_de(pedrito)
+porclave = {m["clave"]: m for m in meses}
+check("enero quedo pagado", porclave["2026-01"]["estado"], N.PAGADA)
+check("enero no debe nada", porclave["2026-01"]["falta"], 0)
+check("febrero sigue debiendo", porclave["2026-02"]["falta"], 30000)
+check("marzo sigue debiendo", porclave["2026-03"]["falta"], 8000)
+check("la deuda bajo solo lo de enero", dm.deuda(pedrito), 38000)
+
+# Pagar enero de nuevo no puede: ya no queda nada de ese mes.
+falla_con("pagar un mes ya pagado", dm.pagar_mes, pedrito, "2026-01")
+falla_con("pagar un mes que no existe", dm.pagar_mes, pedrito, "2025-07")
+
+# Un mes a medias: un abono suelto que no alcanza a cubrirlo.
+dm.recibir_pago(pedrito, 10000, compras=[porclave["2026-02"]["compras"][0]["id"]])
+porclave = {m["clave"]: m for m in dm.meses_de(pedrito)}
+check("febrero quedo a medias", porclave["2026-02"]["estado"], N.PARCIAL)
+check("febrero abonado", porclave["2026-02"]["abonado"], 10000)
+check("febrero falta", porclave["2026-02"]["falta"], 20000)
+
+# El filtro manda: pidiendo solo pendientes, enero ya no aparece.
+claves = [m["clave"] for m in dm.meses_de(pedrito, "pendientes")]
+check("enero no sale en pendientes", "2026-01" in claves, False)
+check("febrero y marzo si", claves, ["2026-03", "2026-02"])
+claves = [m["clave"] for m in dm.meses_de(pedrito, "pagadas")]
+check("enero sale en pagadas", claves, ["2026-01"])
+
+# Deshacer el pago de enero lo devuelve entero a pendiente.
+pago_enero = [p for p in dm.pagos_de(pedrito) if p["monto"] == 25000][0]
+dm.borrar_pago(pago_enero["id"])
+porclave = {m["clave"]: m for m in dm.meses_de(pedrito)}
+check("deshacer devuelve enero a pendiente", porclave["2026-01"]["estado"], N.PENDIENTE)
+check("y vuelve a deber sus 25.000", porclave["2026-01"]["falta"], 25000)
+
+# Un cliente sin nada anotado no tiene meses, y no revienta.
+vacio = dm.agregar_cliente("Recien llegado")
+check("cliente nuevo no tiene meses", dm.meses_de(vacio), [])
+falla_con("pagar un mes de alguien sin nada", dm.pagar_mes, vacio, "2026-01")
+
+# Meses de anios distintos no se mezclan aunque sea el mismo numero de mes.
+dm.anotar(pedrito, "de hace un anio", 7000, "2025-01-15")
+porclave = {m["clave"]: m for m in dm.meses_de(pedrito)}
+check("enero 2025 va aparte de enero 2026", porclave["2025-01"]["total"], 7000)
+check("y enero 2026 no cambio", porclave["2026-01"]["total"], 25000)
+check("se llaman distinto", porclave["2025-01"]["nombre"], "enero 2025")
+
 print()
 if fallas:
     print("FALLARON %d PRUEBAS:" % len(fallas))

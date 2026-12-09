@@ -41,7 +41,12 @@ LINEA = "#DED7CF"
 SUAVE = "#6C625C"
 PISTA = "#A39B94"
 
-VERSION = "2.4.0"
+VERSION = "2.5.0"
+
+# Las filas del mes viven en el mismo arbol que las compras. Las compras se
+# identifican con su uuid, asi que al mes se le pone este prefijo adelante y
+# no hay forma de confundirlos.
+MES = "mes:"
 
 # Lo que trae cada versión, contado para el dueño del local. Al actualizar se
 # muestra lo que salió desde la versión que tenía, no la lista entera.
@@ -64,6 +69,14 @@ NOVEDADES = [
                "minutos; ya no.",
                "En el celular, «¿Olvidaste tu clave?» manda un correo para poner una "
                "clave nueva."]),
+    ("2.5.0", ["La cuenta de cada cliente ahora va SEPARADA POR MES, como la libreta "
+               "de papel: enero por un lado, febrero por otro, con lo que debe cada "
+               "mes. Ya no hace falta anotar «Pedrito enero» y «Pedrito febrero» "
+               "como si fueran dos clientes distintos.",
+               "Se puede pagar un mes entero de una vez: clic en el ☐ de la fila del "
+               "mes. Queda como un solo pago, así que si fue un error se deshace "
+               "completo desde «Pagos y abonos».",
+               "Lo mismo en el celular."]),
 ]
 AUTOR = "Macoem"
 TITULO = "Libro de Fiados  -  El Buen Corte   |   by %s" % AUTOR
@@ -1006,14 +1019,20 @@ class App(tk.Tk):
             b = Boton(barra, texto, lambda c=clave: self.cambiar_filtro(c), "claro", "chico")
             b.pack(side="left", padx=(0, 4))
             self.btn_filtros[clave] = b
-        tk.Label(barra, text="Clic en  ☐ Pagar  y queda pagada",
+        tk.Label(barra, text="Clic en  ☐ Pagar  y queda pagada · en la fila del mes, paga el mes entero",
                  bg=BLANCO, fg=PISTA, font=(FUENTE, 9)).pack(side="right")
 
         marco = tk.Frame(p, bg=BLANCO)
         marco.pack(fill="both", expand=True, padx=12)
         cols = ("chk", "fecha", "detalle", "monto", "falta", "estado")
-        self.tv_compras = ttk.Treeview(marco, columns=cols, show="headings",
+        # Arbol, no lista: cada mes es una rama con sus compras adentro. En el
+        # local anotaban "Pedrito enero" y "Pedrito febrero" como dos clientes
+        # para saber de que mes venia la deuda; con los meses separados, basta
+        # un Pedrito.
+        self.tv_compras = ttk.Treeview(marco, columns=cols, show="tree headings",
                                        selectmode="extended")
+        self.tv_compras.heading("#0", text="Mes", anchor="w")
+        self.tv_compras.column("#0", width=px(150), minwidth=px(110), stretch=False)
         for c, t, a, al in zip(cols,
                                ("Pagado", "Fecha", "Qué llevó", "Monto", "Falta", "Estado"),
                                (100, 92, 190, 88, 88, 136),
@@ -1024,6 +1043,10 @@ class App(tk.Tk):
         self.tv_compras.tag_configure("pagada", foreground="#4E7A5E", background="#F4F9F5")
         self.tv_compras.tag_configure("parcial", foreground=AMBAR, background=AMBAR_CLARO)
         self.tv_compras.tag_configure("vacio", foreground=PISTA)
+        # La fila del mes va en negrita para que se despegue de sus compras.
+        self.tv_compras.tag_configure("mes", font=(FUENTE, 10, "bold"))
+        self.tv_compras.tag_configure("mes_pagado", font=(FUENTE, 10, "bold"),
+                                      foreground="#4E7A5E", background="#F4F9F5")
         sb = ttk.Scrollbar(marco, orient="vertical", command=self.tv_compras.yview)
         self.tv_compras.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
@@ -1179,19 +1202,43 @@ class App(tk.Tk):
         else:
             lista = todas
         elegidas = set(self.tv_compras.selection())
+        abiertos = {i for i in self.tv_compras.get_children()
+                    if self.tv_compras.item(i, "open")}
         self.tv_compras.delete(*self.tv_compras.get_children())
-        for c in lista:
-            if c["estado"] == N.PAGADA:
-                chk, estado = "  ☑  Pagada", "Pagada el %s" % N.fecha_corta(c["pagada_el"])
-            elif c["estado"] == N.PARCIAL:
-                chk, estado = "  ☐  Pagar", "Abonó %s" % N.pesos(c["abonado"])
+        meses = self.datos.meses_de(self.sel, self.filtro)
+        for mes in meses:
+            iid_mes = MES + mes["clave"]
+            if mes["estado"] == N.PAGADA:
+                chk_mes = "  ☑  Pagado"
+                estado_mes = "el mes está pagado"
+                etiqueta = "mes_pagado"
             else:
-                chk, estado = "  ☐  Pagar", "Pendiente"
+                chk_mes = "  ☐  Pagar mes"
+                estado_mes = ("abonó %s de %s" % (N.pesos(mes["abonado"]),
+                                                  N.pesos(mes["total"]))
+                              if mes["estado"] == N.PARCIAL
+                              else "%d compra%s sin pagar" % (
+                                  len(mes["compras"]),
+                                  "" if len(mes["compras"]) == 1 else "s"))
+                etiqueta = "mes"
             self.tv_compras.insert(
-                "", "end", iid=str(c["id"]), tags=(c["estado"],),
-                values=(chk, N.fecha_corta(c["fecha"]), c["detalle"] or "—",
-                        N.pesos(c["monto"]), N.pesos(c["falta"]) if c["falta"] else "",
-                        estado))
+                "", "end", iid=iid_mes, open=(iid_mes in abiertos or not abiertos),
+                text="  " + mes["nombre"].capitalize(), tags=(etiqueta,),
+                values=(chk_mes, "", "", N.pesos(mes["total"]),
+                        N.pesos(mes["falta"]) if mes["falta"] else "", estado_mes))
+            for c in mes["compras"]:
+                if c["estado"] == N.PAGADA:
+                    chk = "  ☑  Pagada"
+                    estado = "Pagada el %s" % N.fecha_corta(c["pagada_el"])
+                elif c["estado"] == N.PARCIAL:
+                    chk, estado = "  ☐  Pagar", "Abonó %s" % N.pesos(c["abonado"])
+                else:
+                    chk, estado = "  ☐  Pagar", "Pendiente"
+                self.tv_compras.insert(
+                    iid_mes, "end", iid=str(c["id"]), tags=(c["estado"],),
+                    values=(chk, N.fecha_corta(c["fecha"]), c["detalle"] or "—",
+                            N.pesos(c["monto"]),
+                            N.pesos(c["falta"]) if c["falta"] else "", estado))
         if not lista:
             texto = {"pendientes": "No hay nada por pagar.",
                      "pagadas": "Todavía no hay compras pagadas.",
@@ -1204,8 +1251,9 @@ class App(tk.Tk):
             self.tv_compras.selection_set(quedan)
         falta = sum(c["falta"] for c in lista)
         self.lbl_total_vista.config(
-            text="%d compra%s  ·  falta pagar %s" % (len(lista), "" if len(lista) == 1
-                                                    else "s", N.pesos(falta))
+            text="%d compra%s en %d mes%s  ·  falta pagar %s" % (
+                len(lista), "" if len(lista) == 1 else "s",
+                len(meses), "" if len(meses) == 1 else "es", N.pesos(falta))
             if lista else "")
         self.nb.tab(self.tab_compras, text="  Compras (%d por pagar)  " % cuenta["pendientes"]
                     if cuenta["pendientes"] else "  Compras  ")
@@ -1238,12 +1286,25 @@ class App(tk.Tk):
         self.pintar_cliente()
 
     def _compras_elegidas(self):
-        return [i for i in self.tv_compras.selection() if i != "vacio"]
+        """Solo compras: las filas de mes no son compras y no se tocan asi."""
+        return [i for i in self.tv_compras.selection()
+                if i != "vacio" and not i.startswith(MES)]
+
+    def _meses_elegidos(self):
+        """Las claves ("2026-01") de las filas de mes que esten elegidas."""
+        return [i[len(MES):] for i in self.tv_compras.selection()
+                if i.startswith(MES)]
 
     def _botones_compra(self):
         ids = self._compras_elegidas()
         estados = [self.tv_compras.item(str(i), "tags")[0] for i in ids]
-        self.btn_pagada.activar(any(e != N.PAGADA for e in estados))
+        # Un mes elegido tambien se puede pagar, pero no corregir ni borrar:
+        # eso se hace compra por compra, a proposito.
+        meses = [m for m in self.datos.meses_de(self.sel)
+                 if m["clave"] in self._meses_elegidos()]
+        hay_mes_por_pagar = any(m["falta"] > 0 for m in meses)
+        self.btn_pagada.activar(any(e != N.PAGADA for e in estados)
+                                or hay_mes_por_pagar)
         self.btn_pendiente.activar(any(e != N.PENDIENTE for e in estados))
         self.btn_editar_compra.activar(len(ids) == 1)
         self.btn_borrar_compra.activar(len(ids) >= 1)
@@ -1307,24 +1368,64 @@ class App(tk.Tk):
 
     # ----------------------------------------------------- pagado/pendiente
     def _clic_en_compra(self, evento):
-        """Un clic en la columna Pagado cambia el check de esa compra."""
+        """
+        Un clic en la columna Pagado cambia el check de esa compra; si la fila
+        es la de un mes, paga el mes entero.
+        """
         if self.tv_compras.identify_region(evento.x, evento.y) != "cell":
             return
         if self.tv_compras.identify_column(evento.x) != "#1":
             return
         fila = self.tv_compras.identify_row(evento.y)
-        if fila and fila != "vacio":
-            self.tv_compras.selection_set(fila)
-            self.cambiar_pagada(fila)
+        if not fila or fila == "vacio":
+            return
+        if fila.startswith(MES):
+            self.pagar_el_mes(fila[len(MES):])
             return "break"
+        self.tv_compras.selection_set(fila)
+        self.cambiar_pagada(fila)
+        return "break"
 
     def _doble_clic_en_compra(self, evento):
         # El doble clic sobre el cuadrado de pagado no abre el corrector.
         if self.tv_compras.identify_column(evento.x) == "#1":
             return "break"
         fila = self.tv_compras.identify_row(evento.y)
-        if fila and fila != "vacio":
-            self.editar_compra(fila)
+        if not fila or fila == "vacio":
+            return
+        # En la fila del mes, el doble clic abre y cierra la rama.
+        if fila.startswith(MES):
+            self.tv_compras.item(fila, open=not self.tv_compras.item(fila, "open"))
+            return "break"
+        self.editar_compra(fila)
+
+    def pagar_el_mes(self, clave):
+        """Deja pagado de una vez todo lo que queda debiendo de ese mes."""
+        meses = {m["clave"]: m for m in self.datos.meses_de(self.sel)}
+        mes = meses.get(clave)
+        if not mes or mes["falta"] <= 0:
+            return
+        cuantas = len([c for c in mes["compras"] if c["estado"] != N.PAGADA])
+        if not messagebox.askyesno(
+                "Pagar el mes",
+                "¿Dejar pagado todo %s?\n\n"
+                "Son %d compra%s por %s.\n\n"
+                "Queda anotado como un solo pago, así que si fue un error se "
+                "deshace entero desde «Pagos y abonos»."
+                % (mes["nombre"], cuantas, "" if cuantas == 1 else "s",
+                   N.pesos(mes["falta"])),
+                parent=self):
+            return
+        if not self.puede("pagar todo %s" % mes["nombre"]):
+            return
+        try:
+            self.datos.pagar_mes(self.sel, clave)
+        except ValueError as e:
+            messagebox.showwarning("No se pudo", str(e), parent=self)
+            return
+        self.recargar_todo()
+        self.avisar("%s quedó pagado · %s" % (mes["nombre"].capitalize(),
+                                              N.pesos(mes["falta"])))
 
     def cambiar_pagada(self, compra_id=None):
         if compra_id is None:
@@ -1342,7 +1443,14 @@ class App(tk.Tk):
                                                         N.pesos(cobrado)))
 
     def marcar_pagadas(self):
+        # Si lo elegido es un mes, se paga entero y de una sola vez: queda un
+        # pago por mes y no uno por compra, asi "Deshacer" lo devuelve completo.
+        meses = self._meses_elegidos()
         ids = self._compras_elegidas()
+        if meses and not ids:
+            for clave in meses:
+                self.pagar_el_mes(clave)
+            return
         if ids and not self.puede("marcar compras como pagadas"):
             return
         total, n = 0, 0
@@ -1358,7 +1466,14 @@ class App(tk.Tk):
                 N.pesos(total)))
 
     def marcar_pendientes(self):
-        compras = [self.datos._compra(i) for i in self._compras_elegidas()]
+        ids = self._compras_elegidas()
+        # Un mes elegido vale por todas sus compras: volver atras un mes
+        # entero es justo lo que uno quiere si se marco pagado por error.
+        if not ids:
+            claves = self._meses_elegidos()
+            ids = [c["id"] for m in self.datos.meses_de(self.sel)
+                   if m["clave"] in claves for c in m["compras"]]
+        compras = [self.datos._compra(i) for i in ids]
         compras = [c for c in compras if c["abonado"] > 0]
         if compras:
             self._volver_pendiente(compras)

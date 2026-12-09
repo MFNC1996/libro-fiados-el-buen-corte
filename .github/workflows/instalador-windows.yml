@@ -201,7 +201,7 @@ jobs:
       - name: Publicar la version descargable
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.4.0
+          tag_name: v2.5.0
           name: Libro de Fiados 2.4
           body: |
             Libro de fiados para Windows de Carniceria El Buen Corte, Loncoche.

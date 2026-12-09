@@ -10,6 +10,10 @@ El manual de uso está en [LEEME.txt](LEEME.txt).
 
 - Lista de clientes con lo que debe cada uno, buscador y orden por deuda.
 - Anotar es una sola fila: fecha (vacía = hoy), qué lleva y monto. Enter y listo.
+- **La cuenta va separada por mes**, como la libreta de papel: enero por un lado, febrero por
+  otro, cada uno con lo que debe. Así no hay que anotar «Pedrito enero» y «Pedrito febrero»
+  como si fueran dos clientes. Se puede **pagar un mes entero de una vez** y dejar los otros
+  debiendo; queda como un solo pago, y se deshace completo.
 - Check de pagado en cada compra, y **Abonar** para lo que el cliente entrega a cuenta
   (ej.: debe $45.000, abona $30.000 y queda debiendo $15.000). Solo se escribe el monto: queda con la fecha del día,
   y se descuenta desde la compra más antigua.

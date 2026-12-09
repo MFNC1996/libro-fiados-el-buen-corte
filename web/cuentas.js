@@ -322,6 +322,34 @@
     }
   }
 
+  // Las compras juntadas por mes, del mes mas nuevo al mas viejo. Es el mismo
+  // calculo que meses_de() en nucleo.py, y tiene que dar igual: en el local
+  // anotaban "Pedrito enero" y "Pedrito febrero" como dos clientes para saber
+  // de que mes venia la deuda, y con los meses separados basta un Pedrito.
+  function meses(compras) {
+    var orden = [], donde = {};
+    compras.forEach(function (c) {
+      var clave = String(c.fecha).slice(0, 7);          // "2026-01-23" -> "2026-01"
+      var mes = donde[clave];
+      if (!mes) {
+        mes = { clave: clave,
+                nombre: MESES[parseInt(clave.slice(5, 7), 10) - 1] + " " + clave.slice(0, 4),
+                compras: [], total: 0, abonado: 0, falta: 0 };
+        donde[clave] = mes;
+        orden.push(mes);
+      }
+      mes.compras.push(c);
+      mes.total += c.monto;
+      mes.abonado += c.abonado;
+      mes.falta += c.falta;
+    });
+    orden.sort(function (a, b) { return a.clave < b.clave ? 1 : (a.clave > b.clave ? -1 : 0); });
+    orden.forEach(function (m) {
+      m.estado = m.falta <= 0 ? PAGADA : (m.abonado > 0 ? PARCIAL : PENDIENTE);
+    });
+    return orden;
+  }
+
   function salNueva() {
     var b = new Uint8Array(16);
     crypto.getRandomValues(b);
@@ -334,7 +362,7 @@
     pesos: pesos, leerMonto: leerMonto, sinTildes: sinTildes, iso: iso, hoyISO: hoyISO,
     leerFecha: leerFecha, fechaCorta: fechaCorta, fechaTxt: fechaTxt,
     haceCuanto: haceCuanto, diaYFecha: diaYFecha, telefonoWhatsapp: telefonoWhatsapp,
-    escapar: escapar, recalcular: recalcular, repartir: repartir,
+    escapar: escapar, recalcular: recalcular, repartir: repartir, meses: meses,
     textoWhatsapp: textoWhatsapp, huellaClave: huellaClave,
     claveCorrecta: claveCorrecta, salNueva: salNueva, VUELTAS: 120000,
     cobranzas: cobranzas, textoRecordatorio: textoRecordatorio, diasDesde: diasDesde,

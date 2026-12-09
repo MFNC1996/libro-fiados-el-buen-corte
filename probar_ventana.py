@@ -334,6 +334,84 @@ check("ayuda y acerca de abren", preguntas[-2:] == ["Cómo se usa", "Acerca de"]
 v.mostrar_inicio()
 al_dia()
 
+print("\n--- la cuenta por meses ---")
+# El caso real: en el local anotaban "Pedrito enero" y "Pedrito febrero" como
+# dos clientes para saber de que mes venia la deuda.
+pedrito = v.datos.agregar_cliente("Pedrito")
+v.datos.anotar(pedrito, "Asado", 20000, "2026-01-10")
+v.datos.anotar(pedrito, "Pollo", 5000, "2026-01-22")
+v.datos.anotar(pedrito, "Costillar", 30000, "2026-02-05")
+v.abrir_cliente(pedrito)
+v.cambiar_filtro("todas")
+al_dia()
+
+ramas = v.tv_compras.get_children()
+check("arriba van los meses, no las compras",
+      list(ramas) == [app.MES + "2026-02", app.MES + "2026-01"])
+check("el mes dice su nombre",
+      v.tv_compras.item(app.MES + "2026-01", "text").strip() == "Enero 2026")
+check("enero tiene sus dos compras adentro",
+      len(v.tv_compras.get_children(app.MES + "2026-01")) == 2)
+check("y febrero una", len(v.tv_compras.get_children(app.MES + "2026-02")) == 1)
+check("el mes muestra su total",
+      v.tv_compras.set(app.MES + "2026-01", "monto") == "$25.000")
+check("y lo que falta", v.tv_compras.set(app.MES + "2026-01", "falta") == "$25.000")
+check("el resumen cuenta los meses", "3 compras en 2 meses" in v.lbl_total_vista.cget("text"))
+
+# Pagar SOLO enero deja febrero debiendo.
+pagos_antes = len(v.datos.pagos_de(pedrito))
+v.pagar_el_mes("2026-01")
+al_dia()
+check("enero quedo pagado",
+      sum(c["falta"] for c in v.datos.compras_de(pedrito)
+          if c["fecha"].startswith("2026-01")) == 0)
+check("febrero sigue debiendo", v.datos.deuda(pedrito) == 30000)
+check("quedo UN solo pago, no uno por compra",
+      len(v.datos.pagos_de(pedrito)) == pagos_antes + 1)
+check("y avisa cual mes fue", "nero" in v.lbl_aviso.cget("text"))
+
+v.cambiar_filtro("todas")
+al_dia()
+check("enero se ve pagado en la lista",
+      "☑" in v.tv_compras.set(app.MES + "2026-01", "chk"))
+check("febrero todavia se puede pagar",
+      "Pagar mes" in v.tv_compras.set(app.MES + "2026-02", "chk"))
+
+# Elegir la fila del mes y usar el boton hace lo mismo.
+v.tv_compras.selection_set(app.MES + "2026-02")
+al_dia()
+check("con un mes elegido se puede pagar", v.btn_pagada.activo)
+check("pero no corregirlo", not v.btn_editar_compra.activo)
+check("ni borrarlo", not v.btn_borrar_compra.activo)
+v.marcar_pagadas()
+al_dia()
+check("el boton paga el mes elegido", v.datos.deuda(pedrito) == 0)
+
+# Y se puede deshacer entero.
+v.tv_compras.selection_set(app.MES + "2026-02")
+v.marcar_pendientes()
+al_dia()
+check("volver atras el mes entero", v.datos.deuda(pedrito) == 30000)
+
+# Un mes sin nada que pagar no hace nada al apretarlo.
+deuda_antes = v.datos.deuda(pedrito)
+v.pagar_el_mes("2026-01")
+al_dia()
+check("pagar un mes ya pagado no hace nada", v.datos.deuda(pedrito) == deuda_antes)
+v.pagar_el_mes("2019-05")
+al_dia()
+check("y un mes que no existe tampoco", v.datos.deuda(pedrito) == deuda_antes)
+
+# Pedrito se va de la lista: sus compras son de enero y febrero, y si quedara
+# debiendo saldria en la cobranza y ensuciaria las pruebas de mas abajo.
+v.pagar_el_mes("2026-02")
+al_dia()
+check("Pedrito queda al dia", v.datos.deuda(pedrito) == 0)
+v.datos.quitar_cliente(pedrito)
+
+v.mostrar_inicio()
+al_dia()
+
 print("\n--- la cuenta y los usuarios ---")
 check("parte sin conectar", not app.sincronizador.hay_sesion(v.datos))
 check("el programa ya sabe a que servidor conectarse", v.datos.config("url").startswith("https://"))

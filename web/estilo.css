@@ -146,6 +146,33 @@ label.campo .rotulo{display:block; margin-bottom:3px}
 .compra .mas{flex:none; background:none; border:0; color:var(--suave); font-size:18px;
              cursor:pointer; padding:6px; min-width:32px}
 
+/* ------------------------------------------------------------ la hoja del mes
+   Una hoja por mes, como la libreta de papel. Se pliega para que un cliente
+   con muchos meses no obligue a bajar media pantalla en el celular. */
+.mes{border-bottom:2px solid var(--linea)}
+.mes>summary{display:flex; align-items:center; gap:10px; padding:11px 14px;
+             background:var(--papel); cursor:pointer; list-style:none;
+             font-variant-numeric:tabular-nums}
+.mes>summary::-webkit-details-marker{display:none}
+.mes>summary .que b{display:block; font-weight:700; font-size:15px;
+                    text-transform:capitalize}
+.mes>summary .que small{display:block; font-size:12px; color:var(--suave)}
+.mes>summary .que{flex:1; min-width:0}
+.mes>summary .plata{text-align:right; white-space:nowrap}
+.mes>summary .plata b{display:block; font-weight:700}
+.mes>summary .plata small{font-size:11.5px; color:var(--suave)}
+.mes>summary .check{flex:none; background:none; border:0; font-size:19px;
+                    cursor:pointer; padding:6px 2px; color:inherit; min-width:34px}
+.mes.pagada>summary{background:var(--verde-suave); color:var(--verde-letra)}
+.mes.pagada>summary .que small,
+.mes.pagada>summary .plata small{color:inherit; opacity:.85}
+.mes.parcial>summary{background:var(--ambar-claro); color:var(--ambar)}
+.mes.parcial>summary .que small,
+.mes.parcial>summary .plata small{color:inherit; opacity:.85}
+/* Las compras del mes van corridas a la derecha, para que se vea que cuelgan
+   de el y no son otra lista. */
+.mes>.compra{padding-left:26px}
+
 /* --------------------------------------------------------------- ventanitas */
 .fondo{position:fixed; inset:0; background:rgba(27,23,21,.45); display:flex;
        align-items:flex-end; justify-content:center; z-index:30}
